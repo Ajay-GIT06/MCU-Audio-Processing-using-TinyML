@@ -65,44 +65,43 @@ Here is how audio moves between the PC and the physical microcontroller:
 
 ---
 
-## 4. Planned Repository Structure
+## 4. Current Repository Structure
 
-This repository is organized into self-contained folders for each mode of operation, the hardware port for the Renesas board, and the host PC tools:
+This repository is organized into self-contained modules covering the TinyML processing engine, the physical microcontroller hardware port, and the host PC streaming tools:
 
 ```text
 MCU Audio Processing _ Github/
 │
-├── README.md                          # Main project overview (this file)
+├── README.md                          # Main repository overview (this file)
 │
-├── tinyML/                            # TinyML Speech Enhancement (Done & Verified)
-│   ├── TINYML_SYSTEM_GUIDE.md         # Detailed guide, bare-metal rationale & math
+├── tinyML/                            # TinyML Speech Enhancement Module
+│   ├── TINYML_SYSTEM_GUIDE.md         # Full algorithmic breakdown, bare-metal rationale & math
 │   ├── model_training/                # Model architecture, training script & outputs
-│   │   ├── MODEL_TRAINING_ARCHITECTURE.md  # Training math & architecture specification
+│   │   ├── MODEL_TRAINING_ARCHITECTURE.md  # Training math & network specification
 │   │   ├── train_tinyml_model.py      # Python / Keras training pipeline
-│   │   ├── tinyml_weights_int8.h      # Exported INT8 quantized weights header
-│   │   └── colab_training_output.log  # Training execution log & metrics
-│   ├── firmware_c/                    # C source files and quantized INT8 weights
-│   └── results/                       # Audio inputs, outputs, telemetry logs & plots
+│   │   ├── tinyml_weights_int8.h      # Exported INT8 quantized weights C header
+│   │   └── colab_training_output.log  # Training execution log & epoch metrics
+│   ├── firmware_c/                    # Hardware-independent C algorithms & INT8 weights
+│   └── results/                       # Verified audio inputs, outputs, telemetry & plots
 │
-├── fir_filter/                        # Classical FIR Filter Mode (Placeholder)
-│   ├── README.md                      # Filter design specs and Q1.15 math
-│   ├── filter_design/                 # Filter coefficient generation scripts
-│   ├── firmware_c/                    # FIR C implementation files
-│   └── results/                       # Filtered audio samples and frequency response plots
+├── mcu_ra6e2_hardware_port/           # Renesas RA6E2 Hardware Driver & Board Port
+│   ├── RA6E2_HARDWARE_PORT_GUIDE.md   # Pinout, SCI0 register configuration & flashing guide
+│   ├── configuration.xml              # e² studio board configuration
+│   └── src/                           # Low-level hardware drivers
+│       ├── ra6e2_baremetal_main.c     # Polling SCI0 UART driver & DWT cycle counter
+│       ├── hal_entry.c                # Application entry transfer
+│       └── ra6e2_registers.h          # Peripheral register definitions
 │
-├── cascaded_mode/                     # Cascaded FIR + TinyML Mode (Placeholder)
-│   ├── README.md                      # Dual-stage pipeline explanation
-│   ├── firmware_c/                    # Pipeline dispatch source files
-│   └── results/                       # Dual-stage audio results
-│
-├── mcu_ra6e2_hardware_port/           # Renesas RA6E2 e² studio Hardware Project
-│   ├── README.md                      # Board pinout, register mapping, and flashing guide
-│   └── src/                           # Hardware startup, SCI0 register driver, and hal_entry
-│
-└── pc_tools/                          # Python PC Streaming & Test Tools
-    ├── stream_uart.py                 # Chunker, UART streamer, and WAV stitcher
+└── pc_tools/                          # Python PC Streaming & Test Infrastructure
+    ├── PC_TOOLS_GUIDE.md              # Guide to streaming audio and testing over serial
+    ├── stream_uart.py                 # Stop-and-Wait packet streamer & WAV stitcher
+    ├── generate_audio_and_filter.py   # Benchmark audio generator & reference filters
+    ├── verify_spectral_results.py     # Spectrogram and PSD analysis
+    ├── play_and_compare.py            # Audio playback comparison tool
     └── requirements.txt               # Required Python packages
 ```
+
+*(Note: Additional modes such as the standalone classical FIR filter and cascaded mode will be added in upcoming modules).*
 
 ---
 
