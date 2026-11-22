@@ -1,7 +1,6 @@
 # Real-Time MCU Audio Processing on Renesas RA6E2
 ### Target Microcontroller: Renesas RA6E2 (ARM Cortex-M33 @ 200 MHz, 40 KB SRAM, 256 KB Flash)
 ### Development Board: Renesas QuickConnect Beginners Kit V2.0 (BGK-RA6E2 / QC-BEKITPOC2Z)
-### Authors: Krishnamrut Ajay Eyunni [2024A3PS0400G] & Aryan Varma [2024A3PS0380G] (Embedded System Design - ESD Course)
 
 ---
 
