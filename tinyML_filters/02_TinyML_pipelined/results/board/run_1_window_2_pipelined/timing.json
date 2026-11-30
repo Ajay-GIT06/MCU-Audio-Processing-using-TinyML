@@ -1,0 +1,29 @@
+{
+  "window": 2,
+  "total_retries": 0,
+  "transfer_seconds": 5.16007990000071,
+  "effective_samples_per_second": 4900.117922591959,
+  "transfer_to_audio_duration_ratio": 3.2652275420214103,
+  "audio_packet_roundtrip_ms": {
+    "mean": 101.65332020918905,
+    "p95": 101.51354997069575,
+    "maximum": 150.97310004057363
+  },
+  "hop_budget_ms": 16.0,
+  "audio_blocks": 99,
+  "flush_blocks": 2,
+  "configured_core_hz": 200000000,
+  "dwt_counter_valid": true,
+  "mcu_cycles_per_hop": {
+    "mean": 822369.2121212122,
+    "p95": 823799.0,
+    "maximum": 823901.0
+  },
+  "mcu_processing_ms": {
+    "mean": 4.1118460606060605,
+    "p95": 4.118995,
+    "maximum": 4.119505
+  },
+  "hops_over_budget": 0,
+  "mean_compute_budget_percent": 25.699037878787877
+}

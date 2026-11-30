@@ -1,0 +1,20 @@
+{
+  "firmware_release": "ES-0101",
+  "input_name": "noisy.wav",
+  "reference_sha256": "3b1ed983d0b2190814d0602d54c10fea1331555d98991f839a95057b5908eac8",
+  "score_interval_samples": [
+    8000,
+    17285
+  ],
+  "filter": "cascaded",
+  "mode": 4,
+  "transport": "simulator",
+  "port": null,
+  "sample_rate": 16000,
+  "input_sha256": "45ace271bd4d86cb07922aa19d5676f6da8a47248d79ab2e91f8f4c8e1af2362",
+  "input_samples": 25285,
+  "reply_samples": 26112,
+  "alignment_samples": 320,
+  "reply_sha256": "23744142665fd9567f583790655be3f9060886297b7f8e1bea76d32e9da9db4f",
+  "aligned_pcm_sha256": "59557707b257495ca9952cfeffb07d5ec15cc18c384c048f279e3f5f346e52c1"
+}

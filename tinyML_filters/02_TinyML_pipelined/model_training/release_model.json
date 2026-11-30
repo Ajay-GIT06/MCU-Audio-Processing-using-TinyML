@@ -1,0 +1,39 @@
+{
+  "datasets": {
+    "train_clean.npy": {
+      "clips": 180,
+      "seed": 20261,
+      "sample_rate": 16000,
+      "sha256": "78fe4422831656cc10c75cbecbbad756696f774718b50cfe6ecdd9ee5d706609"
+    },
+    "train_noise.npy": {
+      "clips": 180,
+      "seed": 20261,
+      "sample_rate": 16000,
+      "sha256": "6b30d9678fdaa9c29e0839d38bf18e990ef1746069862365f8addb49fb53f972"
+    },
+    "validation_clean.npy": {
+      "clips": 36,
+      "seed": 20262,
+      "sample_rate": 16000,
+      "sha256": "275095dc5db889b36b72d76b81dbe865c78c5808f1b53f39daaa6373a2b64782"
+    },
+    "validation_noise.npy": {
+      "clips": 36,
+      "seed": 20262,
+      "sample_rate": 16000,
+      "sha256": "bd23f4898a26bc6e9c72a9545a72773a0f2b03a445c35d3604a2a25fc7f7ecda"
+    }
+  },
+  "train_seed": 20261,
+  "validation_seed": 20262,
+  "optimizer_seed": 73,
+  "training_clips": 180,
+  "validation_clips": 36,
+  "seconds_per_clip": 1,
+  "dataset": "Procedural harmonic vowels, hum, whine, Gaussian noise and short bursts",
+  "training_frames": 11160,
+  "validation_frames": 2232,
+  "quantized_validation_mask_mae": 0.042708318680524826,
+  "header_sha256": "01bcecae3608fa754a4218772aa8801cbf00ff06d7f1df51129f6498f0c8beae"
+}

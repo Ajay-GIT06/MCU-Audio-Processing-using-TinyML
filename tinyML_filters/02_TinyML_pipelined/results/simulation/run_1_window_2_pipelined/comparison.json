@@ -1,0 +1,17 @@
+{
+  "transport": "simulator",
+  "captures": [
+    "results\\simulator\\20261126T115606996627Z",
+    "results\\simulator\\20261126T115616705106Z"
+  ],
+  "raw_samples_compared": 25856,
+  "aligned_samples": 25285,
+  "raw_outputs_identical": true,
+  "matches_shipped_host_reference": true,
+  "aligned_pcm_sha256": "42290c1db997918250151108ae66f4290018e237b06f6d7fb1aa9ef9088263ec",
+  "transfer_seconds": [
+    0.00877710001077503,
+    0.004479299997910857
+  ],
+  "elapsed_ratio_window1_to_window2": 1.959480279255389
+}

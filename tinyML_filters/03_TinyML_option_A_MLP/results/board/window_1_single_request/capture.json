@@ -1,0 +1,21 @@
+{
+  "firmware_release": "ES-0301",
+  "window": 1,
+  "input_name": "heldout_noisy.wav",
+  "reference_sha256": "3a2015161c8ae953ade4c680f66ad836597d6caaa019c50cf988b109a366f42e",
+  "score_interval_samples": [
+    0,
+    32000
+  ],
+  "filter": "tinyml",
+  "mode": 3,
+  "transport": "board",
+  "port": "COM3",
+  "sample_rate": 16000,
+  "input_sha256": "314ec42ec309031c834dd7297f7c89885231655e18f48810db8f8ba39e245935",
+  "input_samples": 32000,
+  "reply_samples": 32512,
+  "alignment_samples": 256,
+  "reply_sha256": "36ea328e0b0361ffe9923bce3d8db89586aa4b881ee923c2fd564a05e57431c3",
+  "aligned_pcm_sha256": "ccc69b2f22acc941016366b8d65d2b5501984c35587612c25a5cd07a21d3f76f"
+}

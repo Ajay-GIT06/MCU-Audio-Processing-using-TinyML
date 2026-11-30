@@ -1,0 +1,13 @@
+{
+  "raw_outputs_identical": true,
+  "raw_samples": 32512,
+  "captures": [
+    "results\\board\\20261128T083328607904Z",
+    "results\\board\\20261128T083342872267Z"
+  ],
+  "transfer_seconds": [
+    12.732196600059979,
+    6.466557399951853
+  ],
+  "elapsed_ratio_window1_to_window2": 1.9689296502888503
+}

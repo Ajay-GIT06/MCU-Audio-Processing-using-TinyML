@@ -1,0 +1,15 @@
+{
+  "window": 2,
+  "total_retries": 0,
+  "transfer_seconds": 0.004479299997910857,
+  "effective_samples_per_second": 5644855.225547052,
+  "transfer_to_audio_duration_ratio": 0.002834439389621266,
+  "audio_packet_roundtrip_ms": {
+    "mean": 0.08267879067459191,
+    "p95": 0.12255000183358787,
+    "maximum": 0.14870002632960677
+  },
+  "hop_budget_ms": 16.0,
+  "audio_blocks": 99,
+  "flush_blocks": 2
+}

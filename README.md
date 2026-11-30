@@ -1,115 +1,83 @@
-# Real-Time MCU Audio Processing on Renesas RA6E2
-### Target Microcontroller: Renesas RA6E2 (ARM Cortex-M33 @ 200 MHz, 40 KB SRAM, 256 KB Flash)
-### Development Board: Renesas QuickConnect Beginners Kit V2.0 (BGK-RA6E2 / QC-BEKITPOC2Z)
+# Real-Time MCU Audio Processing & TinyML Speech Enhancement on Renesas RA6E2
+
+**Authors:** Krishnamrut Ajay Eyunni [2024A3PS0400G] & Aryan Varma [2024A3PS0380G] (Embedded System Design — ESD Course)  
+**Target Hardware:** Renesas RA6E2 (ARM Cortex-M33 @ 200 MHz, 40 KB SRAM, 256 KB Flash) on the QuickConnect Beginners Kit V2.0 (`BGK-RA6E2`)
 
 ---
 
-## 1. Project Overview
+## 1. High-Level Overview of How the Project Works
 
-This project is about running real-time digital audio processing and neural network-based speech enhancement directly on physical microcontroller hardware. 
+This project implements and benchmarks **real-time speech noise suppression directly on a low-power microcontroller** without operating systems or heavy vendor abstraction layers.
 
-We take noisy audio from a PC, send it chunk-by-chunk over a USB-UART serial connection to the Renesas RA6E2 microcontroller, let the microcontroller process and clean the audio in real time using pure bare-metal C, and send the clean audio back to the PC to be saved as a standard `.wav` file.
-
-Everything on the microcontroller is written in **pure bare-metal C with zero HAL and zero RTOS**. This gives us complete control over the registers, minimizes memory usage, and lets us measure the exact number of clock cycles taken by the hardware to clean every audio chunk.
-
----
-
-## 2. Modes of Operation
-
-The system is designed with four distinct operating modes that can be selected when streaming audio:
-
-* **Mode 0: Bypass (Diagnostic Mode)**
-  * The microcontroller takes the incoming audio chunk and loops it straight back without applying any filtering.
-  * Used to test the UART connection, measure round-trip transport latency, and make sure no audio data gets corrupted over the wire.
-
-* **Mode 1: Classical FIR Bandpass Filter**
-  * A 129-tap digital finite impulse response filter running in fixed-point math (Q1.15).
-  * Designed to cut out predictable out-of-band noise, like high-frequency whine (above 3.4 kHz) or low-frequency electrical hum, attenuating unwanted frequencies by more than 65 dB.
-
-* **Mode 3: TinyML Speech Enhancement (Currently Implemented & Verified)**
-  * A lightweight deep learning neural network (MLP) trained to distinguish between human speech and background noise.
-  * Instead of cutting out fixed frequency bands, it dynamically estimates how much speech versus noise is in each band and applies spectral masks to suppress random background noise (fan hum, typing clicks, ambient chatter) during pauses while keeping speech clear.
-
-* **Mode 4: Cascaded Mode (FIR + TinyML)**
-  * Combines both methods in series: the FIR filter first strips out harsh out-of-band whine, and the TinyML model cleans up the remaining in-band noise.
-
----
-
-## 3. High-Level System Workflow
-
-Here is how audio moves between the PC and the physical microcontroller:
-
-```
-[Host PC: stream_uart.py]
-       │
-       ▼ (Slices 16 kHz audio into 256-sample chunks: 16 ms per chunk)
-[Stop-and-Wait Binary Packetizer]
-       │
-       ▼ (Sends 530-byte packet with 0xAA55 header & CRC-16 over USB-UART)
-[Renesas BGK-RA6E2 Board (COM10 @ 115200 baud)]
-       │
-       ▼ (On-board J-Link OB routes serial data directly to MCU pins P410/P411)
-[Renesas RA6E2 MCU (ARM Cortex-M33 @ 200 MHz)]
-       │
-       ├─► Direct Register Polling receives the chunk into SRAM
-       ├─► Executes selected mode (e.g. TinyML noise suppression)
-       ├─► Measures execution time using ARM Cortex-M33 hardware cycle counter (DWT)
-       └─► Packs clean audio chunk and cycle telemetry into reply packet
-       │
-       ▼ (Sends 530-byte reply with CRC-16 back over UART)
-[Host PC: stream_uart.py]
-       │
-       ▼ (Verifies CRC, logs cycle count, and stitches chunks together)
-[Output Audio: clean .wav file saved on PC]
+```text
+[Noisy Input Audio]
+        │  (Divided into 16 ms frames: 256 samples at 16 kHz)
+        ▼
+[Host-to-Board Serial Stream] ──► USB-UART Link (SCI0 on RA6E2)
+        │
+        ▼
+[On-Chip Microcontroller Processing Engine]
+  1. Buffers overlapping 32 ms audio frames (512 samples)
+  2. Converts audio from time domain into frequency spectrum (512-pt Real FFT)
+  3. Measures log-energy across 32 auditory (Mel) frequency bands
+  4. Runs an INT8-quantized Neural Network (MLP or GRU) to predict 32 clean volume gains [0.0 to 1.0]
+  5. Multiplies noisy frequency bins by predicted gains while conserving vocal phase
+  6. Converts back to clean audio (Inverse FFT + Overlap-Add) and counts clock cycles in hardware
+        │
+        ▼
+[Board-to-Host Serial Stream] ──► Reconstructed Clean Audio + Real-Time Latency Telemetry
 ```
 
+Every incoming 16-millisecond audio block must finish processing inside that 16-millisecond real-time window so audio playback never stutters. By storing neural network weights in compact 8-bit integer format and programming the microcontroller peripherals directly at the register level, the full neural pipeline finishes in **3.3 ms to 4.1 ms per hop** (~21% to 26% of the available CPU budget).
+
 ---
 
-## 4. Current Repository Structure
+## 2. Why Classical FIR and Cascaded Filters Are Not Used
 
-This repository is organized into self-contained modules covering the TinyML processing engine, the physical microcontroller hardware port, and the host PC streaming tools:
+Before committing to pure TinyML neural masking, we evaluated both a **129-tap Classical Finite Impulse Response (FIR) low-pass filter** and a **Cascaded FIR + TinyML pipeline** in simulations (preserved inside `tinyML_filters/01_TinyML_legacy/results/simulation/`). Both approaches were disqualified for realistic speech noise reduction for four fundamental reasons:
+
+### 2.1 Inability to Separate Overlapping In-Band Noise (LTI Limitation)
+A classical FIR filter is **Linear and Time-Invariant (LTI)**. Its transfer response $H(e^{j\omega})$ multiplies every frequency $\omega$ by a fixed gain forever—it cannot tell voice apart from background noise inside the same frequency band. At any shared frequency:
+$$\frac{|H(e^{j\omega}) \cdot S(\omega)|^2}{|H(e^{j\omega}) \cdot V(\omega)|^2} = \frac{|S(\omega)|^2}{|V(\omega)|^2}$$
+Notice how $H(e^{j\omega})$ cancels completely. **If fan hum, keyboard chatter, room rumble, or outdoor noise lies inside the 0 Hz – 4,000 Hz speech band**, an FIR filter passes all of that noise untouched. Lowering the cutoff into the speech band would attenuate both the noise and the speaker's voice together.
+
+### 2.2 Speech Formant Conservation vs. Unconditional Attenuation
+Intelligible human speech depends on preserving **vocal formants** (typically clustered from ~300 Hz to 3,400 Hz) as well as crisp high-frequency consonant and fricative overtones (`s`, `f`, `sh`, `t`) extending past 4 kHz:
+* An **FIR filter** imposes a rigid fixed cutoff (4 kHz), blindly attenuating upper consonant energy even during clean speech, smearing short impulses with fixed group delay (4 ms for 129 taps at 16 kHz), and leaving noise wide open during speech pauses.
+* **TinyML Spectral Masking** acts dynamically frame-by-frame: when speech formants are active in a frequency band, the network predicts gains near **1.0** to preserve vocal structure cleanly (**formant conservation**); during silent pauses or between harmonic peaks where noise dominates, it lowers gains toward **0.0** without sacrificing adjacent speech energy.
+
+### 2.3 Why FIR & Cascaded Looked Good Only on Synthetic Whine Benchmarks
+In early synthetic benchmarks containing a narrow out-of-band **6 kHz tonal whine** above the 4 kHz low-pass cutoff, the FIR simulation improved Signal-to-Noise Ratio (+3.19 dB on the synthetic Hello test, and +4.01 dB cascaded). Those improvements occur solely because the artificial noise source sat cleanly above 4 kHz in the FIR stopband—a condition that rarely holds in real-world acoustic environments where broadband and in-band noise dominate.
+
+### 2.4 Why Cascaded (FIR $\to$ TinyML) Fails in Practice
+Running a fixed FIR low-pass filter ahead of TinyML actively hurts broadband speech quality:
+1. **Permanent Information Loss:** Any frequency energy attenuated by the FIR stage above 4 kHz is destroyed before reaching the neural network. Because the neural network predicts multiplicative masks constrained to `[0.0, 1.0]`, it can never boost or reconstruct lost upper speech articulation.
+2. **Extra Latency & Compute Overhead:** The cascaded chain adds a 64-sample (4 ms) filter delay and extra multiply-accumulate passes on every hop while still offering zero in-band noise reduction.
+3. **Redundant High-Frequency Suppression:** When trained on realistic speech and recorded background noise (`Option A` and `Option B`), standalone TinyML achieves **12.9 dB to 14.0 dB error reduction in the 5 kHz – 8 kHz upper band** automatically while simultaneously cleaning in-band noise (`0 Hz – 4 kHz`)—making any separate FIR front-end counterproductive.
+
+---
+
+## 3. Repository Organization & Filter Progression
+
+Inside [`tinyML_filters/`](tinyML_filters), the project is organized into **four completely self-contained, independent versions**, documenting the full engineering evolution from basic polling to recurrent pipelined neural inference:
 
 ```text
 MCU Audio Processing _ Github/
-│
-├── README.md                          # Main repository overview (this file)
-│
-├── tinyML/                            # TinyML Speech Enhancement Module
-│   ├── TINYML_SYSTEM_GUIDE.md         # Full algorithmic breakdown, bare-metal rationale & math
-│   ├── model_training/                # Model architecture, training script & outputs
-│   │   ├── MODEL_TRAINING_ARCHITECTURE.md  # Training math & network specification
-│   │   ├── train_tinyml_model.py      # Python / Keras training pipeline
-│   │   ├── tinyml_weights_int8.h      # Exported INT8 quantized weights C header
-│   │   └── colab_training_output.log  # Training execution log & epoch metrics
-│   ├── firmware_c/                    # Hardware-independent C algorithms & INT8 weights
-│   └── results/                       # Verified audio inputs, outputs, telemetry & plots
-│
-├── mcu_ra6e2_hardware_port/           # Renesas RA6E2 Hardware Driver & Board Port
-│   ├── RA6E2_HARDWARE_PORT_GUIDE.md   # Pinout, SCI0 register configuration & flashing guide
-│   ├── configuration.xml              # e² studio board configuration
-│   └── src/                           # Low-level hardware drivers
-│       ├── ra6e2_baremetal_main.c     # Polling SCI0 UART driver & DWT cycle counter
-│       ├── hal_entry.c                # Application entry transfer
-│       └── ra6e2_registers.h          # Peripheral register definitions
-│
-└── pc_tools/                          # Python PC Streaming & Test Infrastructure
-    ├── PC_TOOLS_GUIDE.md              # Guide to streaming audio and testing over serial
-    ├── stream_uart.py                 # Stop-and-Wait packet streamer & WAV stitcher
-    ├── generate_audio_and_filter.py   # Benchmark audio generator & reference filters
-    ├── verify_spectral_results.py     # Spectrogram and PSD analysis
-    ├── play_and_compare.py            # Audio playback comparison tool
-    └── requirements.txt               # Required Python packages
+├── README.md                              # High-level project working & filter comparison (this file)
+└── tinyML_filters/
+    ├── 01_TinyML_legacy/                  # Version 1: Bare-metal polling MLP + FIR/Cascaded simulation baselines
+    ├── 02_TinyML_pipelined/               # Version 2: Interrupt-driven 2-credit UART pipeline + MLP (ES-0201)
+    ├── 03_TinyML_option_A_MLP/            # Version 3: Retrained MLP on real recorded speech & noise (ES-0301)
+    └── 04_TinyML_option_B_GRU/            # Version 4: Recurrent 24-unit Causal GRU on real audio (ES-0302)
 ```
 
-*(Note: Additional modes such as the standalone classical FIR filter and cascaded mode will be added in upcoming modules).*
+### Summary of the Four TinyML Versions
 
----
+| Version Folder | UART Transport | Model Architecture | Training Data | Key Result on RA6E2 Silicon |
+| :--- | :--- | :--- | :--- | :--- |
+| **[`01_TinyML_legacy`](tinyML_filters/01_TinyML_legacy)** | Register Polling (Stop-and-Wait) | 2-Layer MLP (`96 → 64 → 32`) | Synthetic vowel formants + synthetic fan/click/whine | **4.09 ms/hop** (~25.5% CPU load); 0 packet errors across 188 hops (3.0 s audio) |
+| **[`02_TinyML_pipelined`](tinyML_filters/02_TinyML_pipelined)** | Interrupt-Driven 2-Credit Pipeline | 2-Layer MLP (`96 → 64 → 32`) | Procedural vowel mixtures + bursts | **1.98× faster UART stream turnaround** (`10.20 s → 5.16 s`) with identical PCM output |
+| **[`03_TinyML_option_A_MLP`](tinyML_filters/03_TinyML_option_A_MLP)** | Interrupt-Driven 2-Credit Pipeline | 2-Layer MLP (`96 → 64 → 32`) | Real LibriSpeech + FSD50K environmental noise + click-band weighted loss | **+3.31 dB** SNR improvement on held-out board mixture (`53.3%` error removed); **4.13 ms/hop** |
+| **[`04_TinyML_option_B_GRU`](tinyML_filters/04_TinyML_option_B_GRU)** | Interrupt-Driven 2-Credit Pipeline | Causal 24-Unit GRU (`32 → 24 GRU → 32`) | Same LibriSpeech + FSD50K dataset as Option A | **+4.71 dB** SNR improvement (`66.2%` error removed) & **19.0% faster compute (3.35 ms/hop, 20.9% CPU)** |
 
-## 5. Current Progress Summary
-
-* **TinyML Mode Status:** Fully working and verified on physical hardware!
-  * Tested on the **Renesas BGK-RA6E2** board over **COM10**.
-  * Processed all **188 audio chunks (3.0 seconds)** with **0 retries** and **0 CRC errors**.
-  * Hardware execution time measured at **4.08 ms per chunk**, running comfortably within the 16 ms real-time deadline (~25.5% CPU load).
-  * Consumed only **11.1 KB of Flash** (4.3%) and **13.1 KB of SRAM** (leaving over 67% of RAM free).
-* Detailed explanations of the neural network math, quantized INT8 weights, and bare-metal implementation can be found inside [`tinyML/TINYML_SYSTEM_GUIDE.md`](tinyML/TINYML_SYSTEM_GUIDE.md).
+Each folder inside [`tinyML_filters/`](tinyML_filters) contains everything required to inspect, train, build, and verify that filter independently.

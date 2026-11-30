@@ -1,0 +1,17 @@
+{
+  "transport": "board",
+  "captures": [
+    "results\\board\\20261127T115424984326Z",
+    "results\\board\\20261127T115437434952Z"
+  ],
+  "raw_samples_compared": 25856,
+  "aligned_samples": 25285,
+  "raw_outputs_identical": true,
+  "matches_shipped_host_reference": false,
+  "aligned_pcm_sha256": "c24496a652359475edab727a1282563366701d55609485684d0692ee001309fe",
+  "transfer_seconds": [
+    10.20989220001502,
+    5.16007990000071
+  ],
+  "elapsed_ratio_window1_to_window2": 1.978630640973915
+}

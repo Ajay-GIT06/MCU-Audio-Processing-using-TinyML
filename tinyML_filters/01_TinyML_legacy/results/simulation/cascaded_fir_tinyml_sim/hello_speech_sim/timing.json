@@ -1,0 +1,13 @@
+{
+  "transfer_seconds": 0.010959699982777238,
+  "effective_samples_per_second": 2307088.7013088353,
+  "transfer_to_audio_duration_ratio": 0.006935147309647451,
+  "audio_packet_roundtrip_ms": {
+    "mean": 0.10564444631319304,
+    "p95": 0.13367997016757724,
+    "maximum": 0.1998000079765916
+  },
+  "hop_budget_ms": 16.0,
+  "audio_blocks": 99,
+  "flush_blocks": 3
+}

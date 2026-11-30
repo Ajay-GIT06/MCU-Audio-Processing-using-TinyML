@@ -1,0 +1,8 @@
+{
+  "transport mixture error reduction": 3.7876298234198753,
+  "appliances_tools mixture error reduction": 3.5340717532354518,
+  "impacts_handling mixture error reduction": 4.482607693938772,
+  "outdoors mixture error reduction": 3.6379975146290713,
+  "noise-only attenuation": 8.239938240149442,
+  "clean-only reconstruction SNR": 17.011806696777217
+}
