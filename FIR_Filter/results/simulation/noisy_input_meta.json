@@ -1,0 +1,11 @@
+{
+  "file_name": "noisy_input.pcm",
+  "sample_rate": 48000,
+  "channels": 2,
+  "total_frames": 75855,
+  "byte_format": "signed_16_bit_le",
+  "sha256": "5e0ca6d85fbba60e5534b8a98bfdaa86ca727bec950b76e47c124a40daca9a15",
+  "peak_left": 15065,
+  "peak_right": 15065,
+  "has_clean_reference": false
+}

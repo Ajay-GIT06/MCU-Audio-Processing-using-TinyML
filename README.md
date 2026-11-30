@@ -28,11 +28,16 @@ This project implements and benchmarks **real-time speech noise suppression dire
 [Board-to-Host Serial Stream] ──► Reconstructed Clean Audio + Real-Time Latency Telemetry
 ```
 
-Every incoming 16-millisecond audio block must finish processing inside that 16-millisecond real-time window so audio playback never stutters. By storing neural network weights in compact 8-bit integer format and programming the microcontroller peripherals directly at the register level, the full neural pipeline finishes in **3.3 ms to 4.1 ms per hop** (~21% to 26% of the available CPU budget).
+Every incoming audio block must finish processing inside its real-time arrival interval so audio never stalls or stutters. This repository tracks two complementary processing paradigms implemented on the Renesas RA6E2 microcontroller:
+
+1. **Classical Fixed-Point FIR Filtering ([`FIR_Filter/`](FIR_Filter)):**
+   * A time-invariant **129-tap Q1.15 Hamming-windowed Low-Pass FIR filter** running on **`48 kHz` stereo audio** (`4,500 Hz` cutoff), operating via direct discrete-time convolution over a circular buffer with an upgraded high-speed UART stream for low turnaround latency.
+2. **Bare-Metal TinyML Neural Speech Enhancement ([`tinyML_filters/`](tinyML_filters)):**
+   * Four progressively improved bare-metal C versions operating on **`16 kHz` mono audio** in `16 ms` hops (`3.3 ms` to `4.1 ms` compute per hop, ~`21%–26%` CPU load). By quantizing neural weights into compact 8-bit integers and polling or interrupt-pipelining registers directly, each hop predicts `32` dynamic frequency-band volume gains instead of relying on a rigid cutoff.
 
 ---
 
-## 2. Why Classical FIR and Cascaded Filters Are Not Used
+## 2. Why Classical FIR and Cascaded Filters Are Not Used for Speech Noise Suppression
 
 Before committing to pure TinyML neural masking, we evaluated both a **129-tap Classical Finite Impulse Response (FIR) low-pass filter** and a **Cascaded FIR + TinyML pipeline** in simulations (preserved inside `tinyML_filters/01_TinyML_legacy/results/simulation/`). Both approaches were disqualified for realistic speech noise reduction for four fundamental reasons:
 
@@ -59,11 +64,12 @@ Running a fixed FIR low-pass filter ahead of TinyML actively hurts broadband spe
 
 ## 3. Repository Organization & Filter Progression
 
-Inside [`tinyML_filters/`](tinyML_filters), the project is organized into **four completely self-contained, independent versions**, documenting the full engineering evolution from basic polling to recurrent pipelined neural inference:
+The repository contains [`FIR_Filter/`](FIR_Filter) (the classical 48 kHz stereo Q1.15 low-pass FIR architecture) alongside [`tinyML_filters/`](tinyML_filters), which houses **four self-contained neural speech enhancement implementations**:
 
 ```text
 MCU Audio Processing _ Github/
 ├── README.md                              # High-level project working & filter comparison (this file)
+├── FIR_Filter/                            # Standalone 129-tap Q1.15 Stereo Low-Pass FIR Filter (48 kHz)
 └── tinyML_filters/
     ├── 01_TinyML_legacy/                  # Version 1: Bare-metal polling MLP + FIR/Cascaded simulation baselines
     ├── 02_TinyML_pipelined/               # Version 2: Interrupt-driven 2-credit UART pipeline + MLP (ES-0201)
@@ -71,13 +77,14 @@ MCU Audio Processing _ Github/
     └── 04_TinyML_option_B_GRU/            # Version 4: Recurrent 24-unit Causal GRU on real audio (ES-0302)
 ```
 
-### Summary of the Four TinyML Versions
+### Summary of Implementations
 
-| Version Folder | UART Transport | Model Architecture | Training Data | Key Result on RA6E2 Silicon |
+| Implementation Folder | UART Transport | Architecture | Target Signal / Training Data | Key Result on RA6E2 Silicon |
 | :--- | :--- | :--- | :--- | :--- |
-| **[`01_TinyML_legacy`](tinyML_filters/01_TinyML_legacy)** | Register Polling (Stop-and-Wait) | 2-Layer MLP (`96 → 64 → 32`) | Synthetic vowel formants + synthetic fan/click/whine | **4.09 ms/hop** (~25.5% CPU load); 0 packet errors across 188 hops (3.0 s audio) |
-| **[`02_TinyML_pipelined`](tinyML_filters/02_TinyML_pipelined)** | Interrupt-Driven 2-Credit Pipeline | 2-Layer MLP (`96 → 64 → 32`) | Procedural vowel mixtures + bursts | **1.98× faster UART stream turnaround** (`10.20 s → 5.16 s`) with identical PCM output |
-| **[`03_TinyML_option_A_MLP`](tinyML_filters/03_TinyML_option_A_MLP)** | Interrupt-Driven 2-Credit Pipeline | 2-Layer MLP (`96 → 64 → 32`) | Real LibriSpeech + FSD50K environmental noise + click-band weighted loss | **+3.31 dB** SNR improvement on held-out board mixture (`53.3%` error removed); **4.13 ms/hop** |
-| **[`04_TinyML_option_B_GRU`](tinyML_filters/04_TinyML_option_B_GRU)** | Interrupt-Driven 2-Credit Pipeline | Causal 24-Unit GRU (`32 → 24 GRU → 32`) | Same LibriSpeech + FSD50K dataset as Option A | **+4.71 dB** SNR improvement (`66.2%` error removed) & **19.0% faster compute (3.35 ms/hop, 20.9% CPU)** |
+| **[`FIR_Filter`](FIR_Filter)** | FSP HAL Interrupts (Optimized High Baud) | 129-Tap Q1.15 Hamming Low-Pass (`4,500 Hz`) | `48 kHz` Stereo Audio (`1.333 ms` group delay) | **75.5 dB attenuation** of out-of-band `6 kHz` whine (`0` retries across 1,185 blocks); passes in-band noise untouched |
+| **[`01_TinyML_legacy`](tinyML_filters/01_TinyML_legacy)** | Bare-Metal Polling (Stop-and-Wait) | 2-Layer MLP (`96 → 64 → 32`) | `16 kHz` Mono; Synthetic vowel formants + fan/click/whine | **4.09 ms/hop** (~25.5% CPU load); 0 packet errors across 188 hops (`3.0 s` audio) |
+| **[`02_TinyML_pipelined`](tinyML_filters/02_TinyML_pipelined)** | Bare-Metal Interrupt 2-Credit Pipeline | 2-Layer MLP (`96 → 64 → 32`) | `16 kHz` Mono; Procedural vowel mixtures + bursts | **1.98× faster UART turnaround** (`10.20 s → 5.16 s`) with identical PCM output |
+| **[`03_TinyML_option_A_MLP`](tinyML_filters/03_TinyML_option_A_MLP)** | Bare-Metal Interrupt 2-Credit Pipeline | 2-Layer MLP (`96 → 64 → 32`) | `16 kHz` Mono; Real LibriSpeech + FSD50K + click-band weighted loss | **+3.31 dB** SNR improvement on held-out board mixture (`53.3%` error removed); **4.13 ms/hop** |
+| **[`04_TinyML_option_B_GRU`](tinyML_filters/04_TinyML_option_B_GRU)** | Bare-Metal Interrupt 2-Credit Pipeline | Causal 24-Unit GRU (`32 → 24 GRU → 32`) | `16 kHz` Mono; Same LibriSpeech + FSD50K dataset as Option A | **+4.71 dB** SNR improvement (`66.2%` error removed) & **19.0% faster compute (3.35 ms/hop, 20.9% CPU)** |
 
-Each folder inside [`tinyML_filters/`](tinyML_filters) contains everything required to inspect, train, build, and verify that filter independently.
+Each folder is completely self-contained with its own architecture guide, filter/model design, firmware sources, host scripts, and verified results.

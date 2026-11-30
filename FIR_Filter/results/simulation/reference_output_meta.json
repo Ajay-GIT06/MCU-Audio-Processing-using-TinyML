@@ -1,0 +1,10 @@
+{
+  "file_name": "reference_output.pcm",
+  "sample_rate": 48000,
+  "channels": 2,
+  "total_frames": 75855,
+  "filter_taps": 129,
+  "group_delay_samples": 64,
+  "group_delay_ms": 1.333,
+  "sha256": "0c8d4e4cde5bc9aeb4e9befe48e753b218595be0d042bd9cb18e985927e9a83b"
+}
