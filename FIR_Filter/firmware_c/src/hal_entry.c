@@ -1,5 +1,5 @@
 /**
- * @file main.c
+ * @file hal_entry.c
  * @brief System entry point and main event loop for Renesas RA6E2 MCU FIR filtering.
  */
 
@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "hal_data.h"
 #include "bsp_timer.h"
 #include "bsp_uart.h"
 #include "protocol.h"
@@ -20,7 +21,7 @@ static protocol_packet_t s_tx_packet;
 
 /**
  * @brief Searches the incoming byte stream for complete and validated protocol frames.
- * 
+ *
  * @param out_packet Pointer to destination packet structure if a complete packet is decoded.
  * @return true if a complete, valid packet was extracted; false otherwise.
  */
@@ -45,7 +46,7 @@ static bool poll_and_parse_packet(protocol_packet_t *out_packet)
         /* 1. Locate magic synchronization bytes */
         while (s_rx_raw_len >= 2U)
         {
-            if ((s_rx_raw_buffer[0] == PROTOCOL_MAGIC_BYTE0) && 
+            if ((s_rx_raw_buffer[0] == PROTOCOL_MAGIC_BYTE0) &&
                 (s_rx_raw_buffer[1] == PROTOCOL_MAGIC_BYTE1))
             {
                 break;
@@ -143,14 +144,3 @@ void hal_entry(void)
         }
     }
 }
-
-#if !defined(RENESAS_FSP)
-/**
- * @brief Standard C main entry point for standalone builds.
- */
-int main(void)
-{
-    hal_entry();
-    return 0;
-}
-#endif
